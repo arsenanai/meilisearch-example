@@ -7,9 +7,10 @@ import { ref } from 'vue';
 
 defineOptions({ layout: AuthenticatedLayout });
 
-defineProps<{
+const props = defineProps<{
   query: string;
   profiles: Profile[];
+  authUsername: string;
   flash?: {
     status?: string;
   };
@@ -20,7 +21,7 @@ function search(): void {
   router.get('/profiles', { q: searchQuery.value }, { preserveState: true });
 }
 
-const scrapeForm = useForm({ username: '' });
+const scrapeForm = useForm({ username: props.authUsername ?? '' });
 function submitScrape(): void {
   scrapeForm.post('/profiles', {
     onSuccess: () => { scrapeForm.reset(); },

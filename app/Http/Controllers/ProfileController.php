@@ -21,8 +21,9 @@ class ProfileController extends Controller
             : collect();
 
         return Inertia::render('Profiles/Index', [
-            'query'    => $query,
-            'profiles' => $profiles,
+            'query'       => $query,
+            'profiles'    => $profiles,
+            'authUsername' => auth()->user()->username,
         ]);
     }
 
