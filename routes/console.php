@@ -1,8 +1,31 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use App\Jobs\ScrapeProfileJob;
+use App\Models\Profile;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+Schedule::call(function (): void {
+    Profile::query()
+        ->highEngagement()
+        ->get()
+        ->each(function (Profile $profile): void {
+            ScrapeProfileJob::dispatch(
+                username: $profile->username,
+                userId:   $profile->user_id,
+                email:    $profile->email,
+            )->onQueue('scraping');
+        });
+})->daily()->name('scrape-high-engagement')->withoutOverlapping();
+
+Schedule::call(function (): void {
+    Profile::query()
+        ->lowEngagement()
+        ->get()
+        ->each(function (Profile $profile): void {
+            ScrapeProfileJob::dispatch(
+                username: $profile->username,
+                userId:   $profile->user_id,
+                email:    $profile->email,
+            )->onQueue('scraping');
+        });
+})->cron('0 0 */3 * *')->name('scrape-low-engagement')->withoutOverlapping();
