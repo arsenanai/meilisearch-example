@@ -1,59 +1,209 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# OnlyFans Profile Scraper & Search
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A Laravel 12 application that scrapes public OnlyFans profiles asynchronously and provides full-text search across stored records. Built as a demonstration of queue-driven architecture, scheduled background jobs, and multi-strategy search benchmarking at scale (1 million records).
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Features
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Async scraping** — submit a username, a Horizon queue worker scrapes the public OnlyFans profile and writes it to the database
+- **Scheduled re-scraping** — profiles with >100k likes refreshed every 24 h; others every 72 h
+- **Full-text search** — Laravel Scout + Meilisearch across `username`, `name`, `bio`
+- **Search benchmark** — compare Meilisearch, Eloquent ORM, Raw SQL, and PDO side-by-side on 1 million records
+- **Laravel Horizon** — real-time queue monitoring dashboard at `/horizon`
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Requirements
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+| Dependency | Version |
+|---|---|
+| PHP | ≥ 8.2 |
+| Composer | ≥ 2.x |
+| Node.js | ≥ 20.x |
+| MySQL | ≥ 8.0 |
+| Redis | ≥ 7.x |
+| Meilisearch | ≥ 1.x |
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-## Laravel Sponsors
+## Installation
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+### 1. Clone and install dependencies
 
-### Premium Partners
+```bash
+git clone <repo-url> onlyfans-scraper
+cd onlyfans-scraper
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+composer install
+npm install
+```
 
-## Contributing
+### 2. Environment setup
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+cp .env.example .env
+php artisan key:generate
+```
 
-## Code of Conduct
+Edit `.env` with your local values:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=onlyfans_scraper
+DB_USERNAME=root
+DB_PASSWORD=
 
-## Security Vulnerabilities
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+MEILISEARCH_HOST=http://127.0.0.1:7700
+MEILISEARCH_KEY=
 
-## License
+QUEUE_CONNECTION=redis
+SCOUT_DRIVER=meilisearch
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### 3. Database
+
+```bash
+# Create the database first
+mysql -u root -e "CREATE DATABASE onlyfans_scraper CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+# Run migrations
+php artisan migrate
+```
+
+### 4. Meilisearch index settings
+
+```bash
+php artisan scout:sync-index-settings
+```
+
+### 5. Seed 1 million profiles (optional — for search benchmark demo)
+
+> This takes 3–5 minutes depending on your machine.
+
+```bash
+php artisan db:seed --class=ProfileSeeder
+```
+
+After seeding, import all records into Meilisearch:
+
+```bash
+php artisan scout:import "App\Models\Profile"
+```
+
+### 6. Build frontend assets
+
+```bash
+npm run build
+# or for development with hot reload:
+npm run dev
+```
+
+---
+
+## Running the Application
+
+You need **four processes** running simultaneously. Open four terminal tabs:
+
+```bash
+# Tab 1 — Web server
+php artisan serve
+
+# Tab 2 — Horizon queue worker (processes scraping jobs)
+php artisan horizon
+
+# Tab 3 — Scheduler (triggers periodic re-scraping)
+php artisan schedule:work
+
+# Tab 4 — Vite (only needed in development)
+npm run dev
+```
+
+Then open [http://localhost:8000](http://localhost:8000).
+
+---
+
+## Usage
+
+### Register & log in
+
+Navigate to `/register`, create an account (a profile is automatically created for your username).
+
+### Scrape a profile
+
+On the home page, enter any OnlyFans username and click **Scrape**. The job is dispatched to Horizon immediately. You can monitor it at [http://localhost:8000/horizon](http://localhost:8000/horizon).
+
+> **Note:** OnlyFans is a JavaScript-rendered SPA. Plain HTTP scraping returns a JS shell with no profile data, so scrape jobs will fail gracefully with a timeout error. This is an inherent limitation of scraping a JS-heavy site without a headless browser. The queue, retry, and failure-handling logic all work correctly — visible in Horizon's Failed Jobs tab.
+
+### Search profiles
+
+Use the **Search Profiles** section to search across 1 million seeded records by username, name, or bio. The benchmark table shows response times across all four search strategies.
+
+---
+
+## Search Strategies
+
+| Strategy | How it works | Timeout enforcement |
+|---|---|---|
+| **Meilisearch** | Dedicated search engine via Laravel Scout | `searchCutoffMs: 1000` in index config |
+| **Eloquent** | ORM `LIKE` queries | `SET SESSION MAX_EXECUTION_TIME = 1000` |
+| **Raw SQL** | `DB::select()` with optimizer hint | `/*+ MAX_EXECUTION_TIME(1000) */` |
+| **PDO** | Prepared statement, minimal overhead | `/*+ MAX_EXECUTION_TIME(1000) */` |
+
+---
+
+## Scheduled Jobs
+
+| Schedule | Query | Frequency |
+|---|---|---|
+| Re-scrape high engagement | `likes_count > 100 000` | Every 24 hours |
+| Re-scrape low engagement | `likes_count ≤ 100 000` | Every 72 hours |
+
+Both schedules use `withoutOverlapping()` to prevent pile-up if a run takes longer than expected.
+
+---
+
+## Testing
+
+```bash
+php artisan test
+```
+
+The test suite uses an in-memory SQLite database and `RefreshDatabase` — no external services required.
+
+---
+
+## Key Technical Decisions
+
+- **Strategy Pattern** for search — each implementation behind a `SearchStrategy` interface, making it trivial to add new strategies
+- **`ScraperContract` interface** — the scraper is bound in `AppServiceProvider`, fully mockable in tests
+- **`readonly` constructor promotion** on the job — payload properties are immutable after dispatch
+- **Horizon auth** — in `local` env any authenticated user can access `/horizon`; in production restricted to `HORIZON_ADMIN_EMAIL`
+- **PHPStan level 6** + **Laravel Pint** (PSR-12) enforced across the codebase
+
+---
+
+## Project Structure
+
+```
+app/
+  Contracts/ScraperContract.php     # Scraper interface
+  Jobs/ScrapeProfileJob.php         # Queued scraping job (tries=3, backoff=60s)
+  Models/Profile.php                # Scout-searchable model
+  Search/
+    SearchStrategy.php              # Strategy interface
+    MeilisearchStrategy.php
+    EloquentStrategy.php
+    RawSqlStrategy.php
+    PdoStrategy.php
+  Services/OnlyFansScraper.php      # HTTP scraper implementation
+routes/
+  console.php                       # Scheduled re-scraping commands
+  web.php                           # Application routes
+resources/js/Pages/Profiles/        # Vue 3 + Inertia frontend
+```

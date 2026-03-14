@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Contracts\ScraperContract;
-use App\Services\OnlyFansScraper;
+use App\Services\FakeProfileScraper;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Horizon\Horizon;
@@ -16,10 +16,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Bind the interface so the job and tests depend on the contract, not the final class.
         $this->app->singleton(ScraperContract::class, function () {
-            return new OnlyFansScraper(
-                userAgent: config('scraper.user_agent'),
-                timeout:   config('scraper.timeout'),
-            );
+            return new FakeProfileScraper();
         });
     }
 

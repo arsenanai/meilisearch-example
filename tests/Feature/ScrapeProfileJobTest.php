@@ -9,7 +9,6 @@ use App\Jobs\ScrapeProfileJob;
 use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use ReflectionClass;
 use Tests\TestCase;
 
 class ScrapeProfileJobTest extends TestCase

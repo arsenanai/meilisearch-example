@@ -31,13 +31,14 @@ class ScrapeProfileJob implements ShouldQueue
         public readonly int $userId,
         public readonly string $email,
     ) {
+        $this->onQueue('scraping');
     }
 
     public function handle(ScraperContract $scraper): void
     {
         try {
             $data = $scraper->scrape($this->username);
-        } catch (\RuntimeException $e) {
+        } catch (\Throwable $e) {
             Log::error('ScrapeProfileJob failed', [
                 'username' => $this->username,
                 'error'    => $e->getMessage(),
@@ -61,8 +62,5 @@ class ScrapeProfileJob implements ShouldQueue
         );
     }
 
-    public function queue(): string
-    {
-        return 'scraping';
-    }
+
 }

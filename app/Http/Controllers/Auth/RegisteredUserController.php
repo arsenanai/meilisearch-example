@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -33,17 +34,22 @@ class RegisteredUserController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $request->validate([
-            'name' => 'required|string|max:255',
-            'username' => ['required', 'string', 'max:50', 'unique:users', 'regex:/^[a-zA-Z0-9_\-\.]+$/'],
-            'email' => ['required', 'string', 'lowercase', 'email:rfc,strict', 'max:255', Rule::unique(User::class, 'email'), 'regex:/^[^@\s]+@[^@\s]+\.[^@\s]+$/'],
+            'name'     => 'required|string|max:255',
+            'username' => ['required', 'string', 'max:50', 'unique:profiles', 'regex:/^[a-zA-Z0-9_\-\.]+$/'],
+            'email'    => ['required', 'string', 'lowercase', 'email:rfc,strict', 'max:255', Rule::unique(User::class, 'email'), 'regex:/^[^@\s]+@[^@\s]+\.[^@\s]+$/'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
         $user = User::create([
-            'name' => $request->name,
-            'username' => $request->username,
-            'email' => $request->email,
+            'name'     => $request->name,
+            'email'    => $request->email,
             'password' => Hash::make($request->password),
+        ]);
+
+        Profile::create([
+            'user_id'  => $user->id,
+            'username' => $request->username,
+            'email'    => $user->email,
         ]);
 
         event(new Registered($user));

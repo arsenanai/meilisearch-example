@@ -143,6 +143,8 @@ return [
             \App\Models\Profile::class => [
                 'searchableAttributes' => ['username', 'name', 'bio'],
                 'filterableAttributes' => ['likes_count'],
+                'displayedAttributes'  => ['id', 'username', 'name', 'bio'],
+                'searchCutoffMs'       => 1_000,
             ],
         ],
     ],
